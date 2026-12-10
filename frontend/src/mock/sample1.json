@@ -1,0 +1,391 @@
+{
+  "mode": "ai",
+  "notice": null,
+  "original_text": "Build a modern website quickly.",
+  "items": [
+    {
+      "id": "i1",
+      "category": "deliverable",
+      "label": "Project type",
+      "text": "Website",
+      "status": "confirmed",
+      "quote": "Build a modern website",
+      "quote_start": 0,
+      "quote_end": 22,
+      "reason": null,
+      "priority": null,
+      "source": "request"
+    },
+    {
+      "id": "i2",
+      "category": "deadline",
+      "label": "Deadline",
+      "text": "quickly",
+      "status": "unclear",
+      "quote": "quickly",
+      "quote_start": 23,
+      "quote_end": 30,
+      "reason": "'quickly' does not give a date.",
+      "priority": "P1",
+      "source": "request"
+    },
+    {
+      "id": "i3",
+      "category": "design",
+      "label": "Design direction",
+      "text": "modern",
+      "status": "unclear",
+      "quote": "modern",
+      "quote_start": 8,
+      "quote_end": 14,
+      "reason": "'modern' does not say what style or reference to follow.",
+      "priority": "P2",
+      "source": "request"
+    },
+    {
+      "id": "i4",
+      "category": "pages",
+      "label": "Pages / screens",
+      "text": "To be confirmed",
+      "status": "missing",
+      "quote": null,
+      "quote_start": null,
+      "quote_end": null,
+      "reason": "Number and type of pages or screens are not stated.",
+      "priority": "P1",
+      "source": "request"
+    },
+    {
+      "id": "i5",
+      "category": "features",
+      "label": "Features",
+      "text": "To be confirmed",
+      "status": "missing",
+      "quote": null,
+      "quote_start": null,
+      "quote_end": null,
+      "reason": "What users must be able to do is not stated.",
+      "priority": "P1",
+      "source": "request"
+    },
+    {
+      "id": "i6",
+      "category": "budget",
+      "label": "Budget",
+      "text": "To be confirmed",
+      "status": "missing",
+      "quote": null,
+      "quote_start": null,
+      "quote_end": null,
+      "reason": "No budget or price is mentioned.",
+      "priority": "P1",
+      "source": "request"
+    },
+    {
+      "id": "i7",
+      "category": "content_owner",
+      "label": "Content and assets",
+      "text": "To be confirmed",
+      "status": "missing",
+      "quote": null,
+      "quote_start": null,
+      "quote_end": null,
+      "reason": "It is not stated who provides text, images and logo.",
+      "priority": "P2",
+      "source": "request"
+    },
+    {
+      "id": "i8",
+      "category": "definition_of_done",
+      "label": "Definition of done",
+      "text": "To be confirmed",
+      "status": "missing",
+      "quote": null,
+      "quote_start": null,
+      "quote_end": null,
+      "reason": "It is not stated how completion will be judged.",
+      "priority": "P2",
+      "source": "request"
+    },
+    {
+      "id": "i9",
+      "category": "platform",
+      "label": "Devices / platform",
+      "text": "To be confirmed",
+      "status": "missing",
+      "quote": null,
+      "quote_start": null,
+      "quote_end": null,
+      "reason": "Devices or platforms are not stated.",
+      "priority": "P2",
+      "source": "request"
+    },
+    {
+      "id": "i10",
+      "category": "hosting",
+      "label": "Hosting and domain",
+      "text": "To be confirmed",
+      "status": "missing",
+      "quote": null,
+      "quote_start": null,
+      "quote_end": null,
+      "reason": "Hosting and domain are not mentioned.",
+      "priority": "P3",
+      "source": "request"
+    },
+    {
+      "id": "i11",
+      "category": "revisions",
+      "label": "Revisions and maintenance",
+      "text": "To be confirmed",
+      "status": "missing",
+      "quote": null,
+      "quote_start": null,
+      "quote_end": null,
+      "reason": "Change rounds and later maintenance are not mentioned.",
+      "priority": "P3",
+      "source": "request"
+    }
+  ],
+  "brief": {
+    "fields": [
+      {
+        "id": "deliverable",
+        "label": "Project type",
+        "value": "Website",
+        "status": "confirmed",
+        "note": null,
+        "evidence": ["Build a modern website"],
+        "item_ids": ["i1"]
+      },
+      {
+        "id": "pages",
+        "label": "Pages / screens",
+        "value": "To be confirmed",
+        "status": "missing",
+        "note": null,
+        "evidence": [],
+        "item_ids": ["i4"]
+      },
+      {
+        "id": "features",
+        "label": "Features",
+        "value": "To be confirmed",
+        "status": "missing",
+        "note": null,
+        "evidence": [],
+        "item_ids": ["i5"]
+      },
+      {
+        "id": "deadline",
+        "label": "Deadline",
+        "value": "To be confirmed",
+        "status": "unclear",
+        "note": "Client said “quickly”: 'quickly' does not give a date.",
+        "evidence": [],
+        "item_ids": ["i2"]
+      },
+      {
+        "id": "budget",
+        "label": "Budget",
+        "value": "To be confirmed",
+        "status": "missing",
+        "note": null,
+        "evidence": [],
+        "item_ids": ["i6"]
+      },
+      {
+        "id": "content_owner",
+        "label": "Content and assets",
+        "value": "To be confirmed",
+        "status": "missing",
+        "note": null,
+        "evidence": [],
+        "item_ids": ["i7"]
+      },
+      {
+        "id": "design",
+        "label": "Design direction",
+        "value": "To be confirmed",
+        "status": "unclear",
+        "note": "Client said “modern”: 'modern' does not say what style or reference to follow.",
+        "evidence": [],
+        "item_ids": ["i3"]
+      },
+      {
+        "id": "definition_of_done",
+        "label": "Definition of done",
+        "value": "To be confirmed",
+        "status": "missing",
+        "note": null,
+        "evidence": [],
+        "item_ids": ["i8"]
+      },
+      {
+        "id": "platform",
+        "label": "Devices / platform",
+        "value": "To be confirmed",
+        "status": "missing",
+        "note": null,
+        "evidence": [],
+        "item_ids": ["i9"]
+      },
+      {
+        "id": "hosting",
+        "label": "Hosting and domain",
+        "value": "To be confirmed",
+        "status": "missing",
+        "note": null,
+        "evidence": [],
+        "item_ids": ["i10"]
+      },
+      {
+        "id": "revisions",
+        "label": "Revisions and maintenance",
+        "value": "To be confirmed",
+        "status": "missing",
+        "note": null,
+        "evidence": [],
+        "item_ids": ["i11"]
+      },
+      {
+        "id": "constraints",
+        "label": "Constraints",
+        "value": "None stated",
+        "status": "missing",
+        "note": null,
+        "evidence": [],
+        "item_ids": []
+      }
+    ]
+  },
+  "checklist": [
+    {
+      "id": "c1",
+      "group": "deliverables",
+      "text": "Website",
+      "checked": false,
+      "item_id": "i1"
+    },
+    {
+      "id": "c2",
+      "group": "decisions",
+      "text": "Confirm Deadline: 'quickly' does not give a date.",
+      "checked": false,
+      "item_id": "i2"
+    },
+    {
+      "id": "c3",
+      "group": "decisions",
+      "text": "Confirm Pages / screens: Number and type of pages or screens are not stated.",
+      "checked": false,
+      "item_id": "i4"
+    },
+    {
+      "id": "c4",
+      "group": "decisions",
+      "text": "Confirm Features: What users must be able to do is not stated.",
+      "checked": false,
+      "item_id": "i5"
+    },
+    {
+      "id": "c5",
+      "group": "decisions",
+      "text": "Confirm Budget: No budget or price is mentioned.",
+      "checked": false,
+      "item_id": "i6"
+    },
+    {
+      "id": "c6",
+      "group": "decisions",
+      "text": "Confirm Design direction: 'modern' does not say what style or reference to follow.",
+      "checked": false,
+      "item_id": "i3"
+    },
+    {
+      "id": "c7",
+      "group": "decisions",
+      "text": "Confirm Content and assets: It is not stated who provides text, images and logo.",
+      "checked": false,
+      "item_id": "i7"
+    },
+    {
+      "id": "c8",
+      "group": "decisions",
+      "text": "Confirm Definition of done: It is not stated how completion will be judged.",
+      "checked": false,
+      "item_id": "i8"
+    },
+    {
+      "id": "c9",
+      "group": "decisions",
+      "text": "Confirm Devices / platform: Devices or platforms are not stated.",
+      "checked": false,
+      "item_id": "i9"
+    },
+    {
+      "id": "c10",
+      "group": "decisions",
+      "text": "Confirm Hosting and domain: Hosting and domain are not mentioned.",
+      "checked": false,
+      "item_id": "i10"
+    },
+    {
+      "id": "c11",
+      "group": "decisions",
+      "text": "Confirm Revisions and maintenance: Change rounds and later maintenance are not mentioned.",
+      "checked": false,
+      "item_id": "i11"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "text": "You mentioned “quickly”. What exact date do you need this delivered by?",
+      "priority": "P1",
+      "item_id": "i2"
+    },
+    {
+      "id": "q2",
+      "text": "How many pages or screens do you need, and what should each one contain?",
+      "priority": "P1",
+      "item_id": "i4"
+    },
+    {
+      "id": "q3",
+      "text": "What should users be able to do on it (for example a contact form, login, online payments or bookings)?",
+      "priority": "P1",
+      "item_id": "i5"
+    },
+    {
+      "id": "q4",
+      "text": "What budget range do you have in mind?",
+      "priority": "P1",
+      "item_id": "i6"
+    },
+    {
+      "id": "q5",
+      "text": "You mentioned “modern”. Can you share one or two examples of the look you want?",
+      "priority": "P2",
+      "item_id": "i3"
+    },
+    {
+      "id": "q6",
+      "text": "Who will provide the text, images, logo and other content?",
+      "priority": "P2",
+      "item_id": "i7"
+    },
+    {
+      "id": "q7",
+      "text": "How will we decide that the work is complete and accepted?",
+      "priority": "P2",
+      "item_id": "i8"
+    }
+  ],
+  "meta": {
+    "model": "gemini-3.5-flash-lite",
+    "elapsed_ms": 420,
+    "rejected_quotes": 0,
+    "version": "1.0"
+  }
+}
