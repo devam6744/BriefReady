@@ -1,13 +1,18 @@
-import { useEffect, useState } from "react";
-import { AlertCircle, ShieldAlert } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { analyzeRequest, fetchHealth } from "./api";
+import BriefPanel from "./components/BriefPanel";
+import ChecklistPanel from "./components/ChecklistPanel";
 import Footer from "./components/Footer";
 import Header from "./components/Header";
 import Loading from "./components/Loading";
 import Notice from "./components/Notice";
+import OriginalPanel from "./components/OriginalPanel";
+import QuestionsPanel from "./components/QuestionsPanel";
+import RequestInput from "./components/RequestInput";
+import ReviewPanel from "./components/ReviewPanel";
 import SummaryBar from "./components/SummaryBar";
 import Tabs from "./components/Tabs";
-import { SAMPLES } from "./samples";
+import Toast from "./components/Toast";
 
 const DESKTOP_TABS = [
   { id: "review", label: "Review" },
@@ -34,6 +39,16 @@ function useIsDesktop() {
   return isDesktop;
 }
 
+function getScrollBehavior() {
+  if (
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    return "auto";
+  }
+  return "smooth";
+}
+
 export default function App() {
   const [serverStatus, setServerStatus] = useState("checking");
   const [inputText, setInputText] = useState("");
@@ -41,8 +56,21 @@ export default function App() {
   const [isSlow, setIsSlow] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [result, setResult] = useState(null);
+
+  const [briefFields, setBriefFields] = useState([]);
+  const [includeQuotes, setIncludeQuotes] = useState(true);
+  const [checklist, setChecklist] = useState([]);
+  const [questions, setQuestions] = useState([]);
+
+  const [activeItemId, setActiveItemId] = useState(null);
+  const [statusFilter, setStatusFilter] = useState("all");
   const [activeTab, setActiveTab] = useState("review");
+  const [toast, setToast] = useState(null);
+
   const isDesktop = useIsDesktop();
+  const segmentRefs = useRef({});
+  const itemRefs = useRef({});
+  const toastTimerRef = useRef(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -71,12 +99,24 @@ export default function App() {
     };
   }, []);
 
-  const trimmedLength = inputText.trim().length;
-  const isOverLimit = inputText.length > 5000;
-  const canAnalyze = trimmedLength >= 15 && !isOverLimit && status !== "loading";
+  function showToast(ok) {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    setToast(
+      ok
+        ? { type: "success", message: "Copied" }
+        : { type: "error", message: "Copy failed, select the text and copy manually" }
+    );
+    toastTimerRef.current = setTimeout(() => setToast(null), 3000);
+  }
 
   async function handleAnalyze() {
-    if (!canAnalyze) return;
+    const trimmedLength = inputText.trim().length;
+    if (trimmedLength < 15 || inputText.length > 5000 || status === "loading") {
+      return;
+    }
+
     setStatus("loading");
     setIsSlow(false);
     setErrorMessage("");
@@ -86,6 +126,12 @@ export default function App() {
         onSlow: () => setIsSlow(true),
       });
       setResult(data);
+      setBriefFields(structuredClone(data.brief.fields));
+      setChecklist(structuredClone(data.checklist));
+      setQuestions(structuredClone(data.questions));
+      setIncludeQuotes(true);
+      setActiveItemId(null);
+      setStatusFilter("all");
       setActiveTab("review");
       setStatus("success");
     } catch (err) {
@@ -96,8 +142,100 @@ export default function App() {
 
   function handleNewRequest() {
     setResult(null);
+    setBriefFields([]);
+    setChecklist([]);
+    setQuestions([]);
+    setActiveItemId(null);
+    setStatusFilter("all");
     setStatus("idle");
     setErrorMessage("");
+  }
+
+  function handleFilterChange(nextFilter) {
+    setStatusFilter(nextFilter);
+    setActiveTab("review");
+  }
+
+  function scrollTarget(el) {
+    if (!el) return;
+    el.scrollIntoView({ behavior: getScrollBehavior(), block: "center" });
+  }
+
+  function handleSelectSegment(itemId) {
+    setActiveItemId(itemId);
+    const clickedItem = result?.items.find((it) => it.id === itemId);
+    if (clickedItem && statusFilter !== "all" && statusFilter !== clickedItem.status) {
+      setStatusFilter("all");
+    }
+    setActiveTab("review");
+    requestAnimationFrame(() => {
+      scrollTarget(itemRefs.current[itemId]);
+    });
+  }
+
+  function handleShowInRequest(itemId) {
+    setActiveItemId(itemId);
+    if (!isDesktop) {
+      setActiveTab("original");
+    }
+    requestAnimationFrame(() => {
+      scrollTarget(segmentRefs.current[itemId]);
+    });
+  }
+
+  function handleBriefFieldChange(fieldId, value) {
+    setBriefFields((prev) =>
+      prev.map((field) => (field.id === fieldId ? { ...field, value } : field))
+    );
+  }
+
+  function handleResetBrief() {
+    if (!result) return;
+    setBriefFields(structuredClone(result.brief.fields));
+  }
+
+  function handleToggleChecklist(entryId) {
+    setChecklist((prev) =>
+      prev.map((entry) =>
+        entry.id === entryId ? { ...entry, checked: !entry.checked } : entry
+      )
+    );
+  }
+
+  function handleChangeChecklistText(entryId, text) {
+    setChecklist((prev) =>
+      prev.map((entry) => (entry.id === entryId ? { ...entry, text } : entry))
+    );
+  }
+
+  function handleDeleteChecklist(entryId) {
+    setChecklist((prev) => prev.filter((entry) => entry.id !== entryId));
+  }
+
+  function handleAddChecklist(group) {
+    const newId = `c-custom-${Date.now()}`;
+    setChecklist((prev) => [
+      ...prev,
+      { id: newId, group, text: "New item", checked: false, item_id: null },
+    ]);
+  }
+
+  function handleChangeQuestion(questionId, text) {
+    setQuestions((prev) =>
+      prev.map((q) => (q.id === questionId ? { ...q, text } : q))
+    );
+  }
+
+  function handleDeleteQuestion(questionId) {
+    setQuestions((prev) => prev.filter((q) => q.id !== questionId));
+  }
+
+  function handleAddQuestion() {
+    const newId = `q-custom-${Date.now()}`;
+    setQuestions((prev) => [
+      ...prev,
+      { id: newId, text: "New question for the client?", priority: "P2", item_id: "custom" },
+    ]);
   }
 
   const tabs = isDesktop ? DESKTOP_TABS : MOBILE_TABS;
@@ -111,89 +249,14 @@ export default function App() {
         {status === "loading" && <Loading isSlow={isSlow} />}
 
         {(status === "idle" || status === "error") && (
-          <section className="mx-auto max-w-3xl space-y-5">
-            {status === "error" && (
-              <div
-                role="alert"
-                className="flex flex-col gap-3 rounded-xl border border-red-200 bg-missing-bg p-4 text-missing-fg sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="flex items-start gap-2.5">
-                  <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-                  <p className="text-sm font-medium">{errorMessage}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleAnalyze}
-                  className="min-h-[44px] shrink-0 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                >
-                  Retry
-                </button>
-              </div>
-            )}
-
-            <div className="rounded-xl border border-border bg-surface p-5 sm:p-7">
-              <h2 className="text-2xl font-semibold tracking-tight text-ink">
-                Paste your client&apos;s project request
-              </h2>
-              <p className="mt-1.5 text-sm text-muted">
-                We separate confirmed requirements, vague wording, and missing decisions—always
-                quoting the client&apos;s exact words.
-              </p>
-
-              <div className="mt-5 flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-muted">Try a sample:</span>
-                {SAMPLES.map((sample) => (
-                  <button
-                    key={sample.id}
-                    type="button"
-                    onClick={() => setInputText(sample.text)}
-                    className="min-h-[44px] rounded-full border border-border bg-surface-subtle px-3.5 py-1.5 text-xs font-medium text-ink transition hover:border-primary/40 hover:bg-primary-soft/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  >
-                    {sample.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="mt-4">
-                <label htmlFor="request-input" className="sr-only">
-                  Client project request
-                </label>
-                <textarea
-                  id="request-input"
-                  rows={8}
-                  value={inputText}
-                  onChange={(e) => setInputText(e.target.value)}
-                  placeholder="Paste an email, WhatsApp message, or chat request here..."
-                  className="w-full rounded-lg border border-border bg-surface px-4 py-3 text-base leading-relaxed text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                />
-                <div className="mt-1.5 flex items-center justify-between text-xs">
-                  <span className="text-muted">Minimum 15 characters</span>
-                  <span className={isOverLimit ? "font-semibold text-missing-fg" : "text-muted"}>
-                    {inputText.length} / 5000
-                  </span>
-                </div>
-              </div>
-
-              <div className="mt-5 flex flex-col gap-4 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="flex items-start gap-2 text-xs leading-relaxed text-muted">
-                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                  <span>
-                    Don&apos;t paste passwords, payment details or other sensitive information. Your
-                    text is sent to an AI service (Google Gemini) to be analysed. Our server does
-                    not store it.
-                  </span>
-                </p>
-                <button
-                  type="button"
-                  disabled={!canAnalyze}
-                  onClick={handleAnalyze}
-                  className="min-h-[44px] shrink-0 rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                >
-                  Analyze Request
-                </button>
-              </div>
-            </div>
-          </section>
+          <RequestInput
+            inputText={inputText}
+            onChangeText={setInputText}
+            onAnalyze={handleAnalyze}
+            isError={status === "error"}
+            errorMessage={errorMessage}
+            isLoading={status === "loading"}
+          />
         )}
 
         {status === "success" && result && (
@@ -202,16 +265,21 @@ export default function App() {
             <SummaryBar
               items={result.items}
               mode={result.mode}
+              statusFilter={statusFilter}
+              onFilterChange={handleFilterChange}
               onNewRequest={handleNewRequest}
             />
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
               {isDesktop && (
-                <div className="rounded-xl border border-border bg-surface p-5 lg:col-span-5">
-                  <h2 className="text-base font-semibold text-ink">Original request</h2>
-                  <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-ink">
-                    {result.original_text}
-                  </p>
+                <div className="lg:sticky lg:top-20 lg:col-span-5">
+                  <OriginalPanel
+                    originalText={result.original_text}
+                    items={result.items}
+                    activeItemId={activeItemId}
+                    onSelectSegment={handleSelectSegment}
+                    segmentRefs={segmentRefs}
+                  />
                 </div>
               )}
 
@@ -221,67 +289,55 @@ export default function App() {
                   id={`panel-${currentTab}`}
                   role="tabpanel"
                   aria-labelledby={`tab-${currentTab}`}
-                  className="p-5"
+                  className="p-4 sm:p-5"
                 >
                   {currentTab === "original" && !isDesktop && (
-                    <div>
-                      <h2 className="text-base font-semibold text-ink">Original request</h2>
-                      <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-ink">
-                        {result.original_text}
-                      </p>
-                    </div>
+                    <OriginalPanel
+                      originalText={result.original_text}
+                      items={result.items}
+                      activeItemId={activeItemId}
+                      onSelectSegment={handleSelectSegment}
+                      segmentRefs={segmentRefs}
+                    />
                   )}
                   {currentTab === "review" && (
-                    <div className="space-y-2.5">
-                      <h2 className="text-base font-semibold text-ink">
-                        Review ({result.items.length} items)
-                      </h2>
-                      {result.items.map((item) => (
-                        <div
-                          key={item.id}
-                          className="rounded-lg border border-border bg-surface-subtle p-3.5 text-sm"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-medium text-ink">{item.label}</span>
-                            <span className="text-xs uppercase text-muted">{item.status}</span>
-                          </div>
-                          <p className="mt-1 text-ink">{item.text}</p>
-                        </div>
-                      ))}
-                    </div>
+                    <ReviewPanel
+                      items={result.items}
+                      statusFilter={statusFilter}
+                      onClearFilter={() => setStatusFilter("all")}
+                      activeItemId={activeItemId}
+                      onShowInRequest={handleShowInRequest}
+                      itemRefs={itemRefs}
+                    />
                   )}
                   {currentTab === "brief" && (
-                    <div className="space-y-2.5">
-                      <h2 className="text-base font-semibold text-ink">
-                        Draft brief. Edit before sharing.
-                      </h2>
-                      {result.brief.fields.map((field) => (
-                        <div key={field.id} className="rounded-lg border border-border p-3 text-sm">
-                          <span className="font-medium text-ink">{field.label}: </span>
-                          <span className="text-muted">{field.value}</span>
-                        </div>
-                      ))}
-                    </div>
+                    <BriefPanel
+                      fields={briefFields}
+                      includeQuotes={includeQuotes}
+                      onToggleQuotes={setIncludeQuotes}
+                      onChangeField={handleBriefFieldChange}
+                      onReset={handleResetBrief}
+                      onCopyResult={showToast}
+                    />
                   )}
                   {currentTab === "checklist" && (
-                    <div className="space-y-2">
-                      <h2 className="text-base font-semibold text-ink">Checklist</h2>
-                      {result.checklist.map((entry) => (
-                        <div key={entry.id} className="rounded-lg border border-border p-3 text-sm">
-                          {entry.text}
-                        </div>
-                      ))}
-                    </div>
+                    <ChecklistPanel
+                      entries={checklist}
+                      onToggle={handleToggleChecklist}
+                      onChangeText={handleChangeChecklistText}
+                      onDelete={handleDeleteChecklist}
+                      onAdd={handleAddChecklist}
+                      onCopyResult={showToast}
+                    />
                   )}
                   {currentTab === "questions" && (
-                    <div className="space-y-2">
-                      <h2 className="text-base font-semibold text-ink">Questions</h2>
-                      {result.questions.map((q, idx) => (
-                        <div key={q.id} className="rounded-lg border border-border p-3 text-sm">
-                          {idx + 1}. {q.text}
-                        </div>
-                      ))}
-                    </div>
+                    <QuestionsPanel
+                      questions={questions}
+                      onChangeText={handleChangeQuestion}
+                      onDelete={handleDeleteQuestion}
+                      onAdd={handleAddQuestion}
+                      onCopyResult={showToast}
+                    />
                   )}
                 </div>
               </div>
@@ -291,6 +347,7 @@ export default function App() {
       </main>
 
       <Footer />
+      <Toast toast={toast} />
     </div>
   );
 }
