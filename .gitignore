@@ -1,0 +1,25 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+db.sqlite3
+
+# Frontend / Node
+node_modules/
+dist/
+.vercel/
+
+# Agent / MCP configs & personal study notes (never commit or push)
+.agent/mcp_config.json
+.agents/mcp_config.json
+private-notes/
+
+# Logs & OS
+*.log
+.DS_Store
