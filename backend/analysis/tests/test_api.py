@@ -62,6 +62,7 @@ def test_analyze_success_shape(settings):
         "meta",
     }
     assert data["meta"]["version"] == "1.0"
+    assert data["notice"] is not None
 
 
 def test_analyze_throttle_returns_429(settings, monkeypatch):

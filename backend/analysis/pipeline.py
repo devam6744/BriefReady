@@ -3,6 +3,7 @@ import re
 import time
 from typing import Any
 
+from . import llm
 from .builder import build_brief, build_questions
 from .checklist import build_checklist
 from .rules import (
@@ -15,7 +16,7 @@ from .rules import (
     find_matching_vague_in_quote,
     find_vague_terms,
 )
-from .verify import to_utf16
+from .verify import locate, to_utf16
 
 RULES_ONLY_NOTICE = (
     "AI analysis is unavailable right now, so this result uses basic rules and may "
@@ -75,6 +76,47 @@ def _priority_for(category: str, status: str) -> str | None:
     return slot["priority"] if slot else "P2"
 
 
+def _verify_ai_items(
+    raw_items: list[dict[str, Any]], text: str
+) -> tuple[list[dict[str, Any]], int]:
+    """Verify AI quotes against original text; drop and count unverifiable items."""
+    verified: list[dict[str, Any]] = []
+    rejected = 0
+
+    for raw in raw_items:
+        span = locate(raw.get("quote", ""), text)
+        if span is None:
+            rejected += 1
+            continue
+        start, end = span
+        exact_quote = text[start:end]
+        category = raw.get("category", "other")
+        if category not in ALLOWED_CATEGORIES:
+            category = "other"
+        status = raw.get("status")
+        if status not in ("confirmed", "unclear"):
+            rejected += 1
+            continue
+        item_text = (raw.get("text") or "").strip() or exact_quote
+        reason = raw.get("reason") if status == "unclear" else None
+        if status == "unclear" and not reason:
+            reason = "Mentioned without specific details."
+
+        verified.append(
+            {
+                "category": category,
+                "text": item_text,
+                "status": status,
+                "quote": exact_quote,
+                "reason": reason,
+                "_start": start,
+                "_end": end,
+            }
+        )
+
+    return verified, rejected
+
+
 def run(text: str, use_ai: bool = True) -> dict[str, Any]:
     """Run normalisation, rule extraction, optional AI extraction, merging, and builders."""
     started = time.perf_counter()
@@ -83,13 +125,24 @@ def run(text: str, use_ai: bool = True) -> dict[str, Any]:
     vague_hits = find_vague_terms(normalised)
     concrete_hits = find_concrete(normalised)
 
-    # Phase 1 runs deterministically; Phase 2 will wire llm.extract here.
     ai_items: list[dict[str, Any]] = []
     rejected_quotes = 0
     model_used: str | None = None
-    mode = "rules_only"
-    notice: str | None = RULES_ONLY_NOTICE
-    _ = use_ai
+
+    if use_ai:
+        try:
+            raw_ai_items, model_used = llm.extract(normalised)
+            ai_items, rejected_quotes = _verify_ai_items(raw_ai_items, normalised)
+            mode = "ai"
+            notice: str | None = None
+        except llm.AIUnavailable:
+            ai_items = []
+            model_used = None
+            mode = "rules_only"
+            notice = RULES_ONLY_NOTICE
+    else:
+        mode = "rules_only"
+        notice = RULES_ONLY_NOTICE
 
     merged: list[dict[str, Any]] = list(ai_items)
 
