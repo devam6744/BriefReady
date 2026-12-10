@@ -1,0 +1,102 @@
+"""API integration tests for health, analyze validation, response shape, and throttling."""
+import pytest
+from django.core.cache import cache
+from rest_framework.test import APIClient
+
+
+@pytest.fixture(autouse=True)
+def clear_cache():
+    cache.clear()
+    yield
+    cache.clear()
+
+
+def test_health_endpoint():
+    client = APIClient()
+    resp = client.get("/api/health/")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["status"] == "ok"
+    assert isinstance(data["ai_configured"], bool)
+    assert data["version"] == "1.0"
+
+
+def test_analyze_validation_errors():
+    client = APIClient()
+    for bad_payload in [{}, {"text": None}, {"text": 123}]:
+        resp = client.post("/api/analyze/", bad_payload, format="json")
+        assert resp.status_code == 400
+        assert resp.json()["error"]["code"] == "invalid_input"
+
+    short_resp = client.post("/api/analyze/", {"text": "too short"}, format="json")
+    assert short_resp.status_code == 400
+    assert short_resp.json()["error"]["code"] == "invalid_input"
+    assert "at least 15 characters" in short_resp.json()["error"]["message"]
+
+    long_resp = client.post("/api/analyze/", {"text": "a" * 5001}, format="json")
+    assert long_resp.status_code == 400
+    assert long_resp.json()["error"]["code"] == "invalid_input"
+    assert "too long" in long_resp.json()["error"]["message"]
+
+
+def test_analyze_success_shape(settings):
+    settings.GEMINI_API_KEY = ""
+    client = APIClient()
+    resp = client.post(
+        "/api/analyze/",
+        {"text": "  Build a modern website quickly.\r\n"},
+        format="json",
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["mode"] == "rules_only"
+    assert data["original_text"] == "Build a modern website quickly."
+    assert set(data.keys()) == {
+        "mode",
+        "notice",
+        "original_text",
+        "items",
+        "brief",
+        "checklist",
+        "questions",
+        "meta",
+    }
+    assert data["meta"]["version"] == "1.0"
+
+
+def test_analyze_throttle_returns_429(settings, monkeypatch):
+    settings.GEMINI_API_KEY = ""
+    from analysis.throttles import AnalyzeThrottle
+
+    monkeypatch.setattr(AnalyzeThrottle, "rate", "2/min", raising=False)
+    client = APIClient()
+    payload = {"text": "Build a modern website quickly."}
+    assert client.post("/api/analyze/", payload, format="json").status_code == 200
+    assert client.post("/api/analyze/", payload, format="json").status_code == 200
+    blocked = client.post("/api/analyze/", payload, format="json")
+    assert blocked.status_code == 429
+    body = blocked.json()
+    assert body["error"]["code"] == "rate_limited"
+    assert isinstance(body["error"]["retry_after"], int)
+
+
+def test_analyze_unexpected_exception_returns_500(monkeypatch):
+    from analysis import views
+
+    def boom(_text):
+        raise RuntimeError("unexpected failure")
+
+    monkeypatch.setattr(views, "run", boom)
+    client = APIClient()
+    resp = client.post(
+        "/api/analyze/",
+        {"text": "Build a modern website quickly."},
+        format="json",
+    )
+    assert resp.status_code == 500
+    assert resp.json() == {
+        "error": {
+            "code": "server_error",
+            "message": "Something went wrong. Please try again.",
+        }
+    }
