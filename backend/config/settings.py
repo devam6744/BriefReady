@@ -21,7 +21,7 @@ if not SECRET_KEY:
     else:
         raise RuntimeError("DJANGO_SECRET_KEY must be set when DJANGO_DEBUG is false.")
 
-_default_hosts = ["localhost", "127.0.0.1", ".onrender.com"]
+_default_hosts = ["localhost", "127.0.0.1", ".onrender.com", ".vercel.app"]
 _env_hosts = _parse_csv(os.getenv("ALLOWED_HOSTS", ""))
 ALLOWED_HOSTS = list(dict.fromkeys([*_env_hosts, *_default_hosts]))
 
