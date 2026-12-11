@@ -133,8 +133,12 @@ export default function App() {
       setActiveItemId(null);
       setStatusFilter("all");
       setActiveTab("review");
+      setServerStatus("ready");
       setStatus("success");
     } catch (err) {
+      if (err?.code === "network_error" || err?.code === "timeout") {
+        setServerStatus("unreachable");
+      }
       setErrorMessage(err?.message || "Something went wrong. Please try again.");
       setStatus("error");
     }

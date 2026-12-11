@@ -109,7 +109,23 @@ export async function analyzeRequest(text, { onSlow } = {}) {
       }
 
       await sleep(3_000);
-      return await postAnalyzeOnce(text, controller.signal);
+      try {
+        return await postAnalyzeOnce(text, controller.signal);
+      } catch (retryErr) {
+        if (retryErr instanceof ApiError) {
+          throw retryErr;
+        }
+        if (retryErr?.name === "AbortError") {
+          throw new ApiError("The server took too long to respond. Please try again.", {
+            code: "timeout",
+            status: 0,
+          });
+        }
+        throw new ApiError(
+          "Could not reach the server. Please check your connection or try again in a moment.",
+          { code: "network_error", status: 0 }
+        );
+      }
     }
   } finally {
     clearTimeout(timeoutId);

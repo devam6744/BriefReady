@@ -101,3 +101,18 @@ def test_analyze_unexpected_exception_returns_500(monkeypatch):
             "message": "Something went wrong. Please try again.",
         }
     }
+
+
+def test_all_fixtures_accepted_by_api(settings):
+    import json
+    from pathlib import Path
+
+    settings.GEMINI_API_KEY = ""
+    fixtures_path = Path(__file__).resolve().parent / "fixtures" / "samples.json"
+    fixtures = json.loads(fixtures_path.read_text(encoding="utf-8"))
+    client = APIClient()
+
+    for fx in fixtures:
+        resp = client.post("/api/analyze/", {"text": fx["text"]}, format="json")
+        assert resp.status_code == 200, f"{fx['id']} failed with {resp.status_code}"
+        assert resp.json()["mode"] == "rules_only"
