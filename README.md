@@ -32,6 +32,7 @@ BriefReady enforces one strict rule: **never present an assumption as a fact.**
   - **Unused Lines Highlight:** Toggle dotted highlights on unquoted sentences in the request and promote any missed detail (`Keep as Note`, `Flag Unclear`, or `Dismiss`).
   - **Conflict Review:** Detects disagreeing dates, budgets, page counts, or content owners (within a request or against a reply) and shows both quotes side-by-side without auto-picking.
   - **Reply Update:** Paste a client's follow-up reply (`POST /api/analyze-reply/`) to extract verified proposals (`source: "reply"`), accept updates cleanly into Brief/Checklist/Questions, or review conflicts.
+  - **Multi-Project Browser Drafts (`localStorage`):** Auto-saves up to 15 client projects locally in this browser (including edits, conflicts, and replies) so refreshing or waiting overnight for a client reply preserves work with zero server storage.
 - **Reliability & Privacy Guardrails:** Stateless backend (no database, no accounts, pasted text never logged or stored), IP rate limiting, UTC daily AI call cap, single automatic retry on network/502/503/504 errors, cold-start wait notice, and `rules_only` fallback.
 
 ---
@@ -198,6 +199,6 @@ If you prefer a persistent single-process backend for in-memory rate limits and 
 
 ## Current Limitations
 
-- **No persistent storage or history:** Results exist only in browser memory for the active session (`New request` clears them).
+- **No server storage or accounts:** Drafts auto-save only inside the user's browser (`localStorage`, capped at 15 projects); the server never writes client text to disk or a database.
 - **In-memory rate limiting & AI cap:** When deployed on serverless functions (Option A), `LocMemCache` throttles and the daily AI call counter are scoped per warm container instance rather than shared globally.
 - **AI-assisted extraction:** Model output may miss implied details or quote phrasing imperfectly; deterministic code verifies every quote and falls back to rules-only mode whenever needed.

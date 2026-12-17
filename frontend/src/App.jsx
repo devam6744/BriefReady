@@ -12,6 +12,7 @@ import QuestionsPanel from "./components/QuestionsPanel";
 import ReplyPanel from "./components/ReplyPanel";
 import RequestInput from "./components/RequestInput";
 import ReviewPanel from "./components/ReviewPanel";
+import SavedDraftsPanel from "./components/SavedDraftsPanel";
 import SummaryBar from "./components/SummaryBar";
 import Tabs from "./components/Tabs";
 import Toast from "./components/Toast";
@@ -21,6 +22,14 @@ import {
   promoteUnusedLine,
   resolveConflict,
 } from "./lib/reconcile";
+import {
+  clearAllProjects,
+  deleteProject,
+  loadActiveProjectId,
+  loadProjects,
+  saveProjectSnapshot,
+  setActiveProjectId as persistActiveProjectId,
+} from "./lib/storage";
 
 function useIsDesktop() {
   const [isDesktop, setIsDesktop] = useState(() =>
@@ -48,21 +57,35 @@ function getScrollBehavior() {
   return "smooth";
 }
 
+function getInitialSnapshot() {
+  const projects = loadProjects();
+  const activeId = loadActiveProjectId();
+  const draft = activeId ? projects.find((p) => p.id === activeId && p.result) : null;
+  return { projects, draft };
+}
+
 export default function App() {
+  const [initialSnap] = useState(getInitialSnapshot);
+  const initialDraft = initialSnap.draft;
+
   const [serverStatus, setServerStatus] = useState("checking");
-  const [inputText, setInputText] = useState("");
-  const [status, setStatus] = useState("idle");
+  const [savedProjects, setSavedProjects] = useState(initialSnap.projects);
+  const [activeProjectId, setActiveProjectId] = useState(initialDraft?.id || null);
+  const [draftsOpen, setDraftsOpen] = useState(false);
+
+  const [inputText, setInputText] = useState(initialDraft?.inputText || "");
+  const [status, setStatus] = useState(initialDraft ? "success" : "idle");
   const [isSlow, setIsSlow] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const [result, setResult] = useState(null);
+  const [result, setResult] = useState(initialDraft?.result || null);
 
-  const [items, setItems] = useState([]);
-  const [briefFields, setBriefFields] = useState([]);
-  const [checklist, setChecklist] = useState([]);
-  const [questions, setQuestions] = useState([]);
-  const [conflicts, setConflicts] = useState([]);
-  const [unusedLines, setUnusedLines] = useState([]);
-  const [includeQuotes, setIncludeQuotes] = useState(true);
+  const [items, setItems] = useState(initialDraft?.items || []);
+  const [briefFields, setBriefFields] = useState(initialDraft?.briefFields || []);
+  const [checklist, setChecklist] = useState(initialDraft?.checklist || []);
+  const [questions, setQuestions] = useState(initialDraft?.questions || []);
+  const [conflicts, setConflicts] = useState(initialDraft?.conflicts || []);
+  const [unusedLines, setUnusedLines] = useState(initialDraft?.unusedLines || []);
+  const [includeQuotes, setIncludeQuotes] = useState(initialDraft?.includeQuotes ?? true);
 
   const [showUnused, setShowUnused] = useState(false);
   const [activeUnusedId, setActiveUnusedId] = useState(null);
@@ -71,12 +94,12 @@ export default function App() {
   const [activeTab, setActiveTab] = useState("review");
   const [toast, setToast] = useState(null);
 
-  const [replyText, setReplyText] = useState("");
+  const [replyText, setReplyText] = useState(initialDraft?.replyText || "");
   const [replyLoading, setReplyLoading] = useState(false);
   const [replyIsSlow, setReplyIsSlow] = useState(false);
   const [replyError, setReplyError] = useState("");
-  const [replyResult, setReplyResult] = useState(null);
-  const [replyDecisions, setReplyDecisions] = useState({});
+  const [replyResult, setReplyResult] = useState(initialDraft?.replyResult || null);
+  const [replyDecisions, setReplyDecisions] = useState(initialDraft?.replyDecisions || {});
 
   const isDesktop = useIsDesktop();
   const segmentRefs = useRef({});
@@ -110,6 +133,43 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (status !== "success" || !activeProjectId || !result) {
+      return;
+    }
+    const { projects } = saveProjectSnapshot({
+      id: activeProjectId,
+      inputText,
+      result,
+      items,
+      briefFields,
+      checklist,
+      questions,
+      conflicts,
+      unusedLines,
+      includeQuotes,
+      replyText,
+      replyResult,
+      replyDecisions,
+    });
+    setSavedProjects(projects);
+  }, [
+    status,
+    activeProjectId,
+    inputText,
+    result,
+    items,
+    briefFields,
+    checklist,
+    questions,
+    conflicts,
+    unusedLines,
+    includeQuotes,
+    replyText,
+    replyResult,
+    replyDecisions,
+  ]);
+
   function showToast(ok, customMessage) {
     if (toastTimerRef.current) {
       clearTimeout(toastTimerRef.current);
@@ -140,6 +200,8 @@ export default function App() {
       const data = await analyzeRequest(inputText, {
         onSlow: () => setIsSlow(true),
       });
+      const newProjectId = `proj-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setActiveProjectId(newProjectId);
       setResult(data);
       setItems(structuredClone(data.items || []));
       setBriefFields(structuredClone(data.brief?.fields || []));
@@ -153,6 +215,7 @@ export default function App() {
       setActiveItemId(null);
       setStatusFilter("all");
       setActiveTab("review");
+      setDraftsOpen(false);
       setReplyText("");
       setReplyResult(null);
       setReplyDecisions({});
@@ -169,6 +232,8 @@ export default function App() {
   }
 
   function handleNewRequest() {
+    persistActiveProjectId(null);
+    setActiveProjectId(null);
     setResult(null);
     setItems([]);
     setBriefFields([]);
@@ -180,12 +245,59 @@ export default function App() {
     setActiveUnusedId(null);
     setActiveItemId(null);
     setStatusFilter("all");
+    setDraftsOpen(false);
     setReplyText("");
     setReplyResult(null);
     setReplyDecisions({});
     setReplyError("");
     setStatus("idle");
     setErrorMessage("");
+  }
+
+  function handleOpenSavedProject(projectId) {
+    const proj = savedProjects.find((p) => p.id === projectId);
+    if (!proj || !proj.result) return;
+    persistActiveProjectId(proj.id);
+    setActiveProjectId(proj.id);
+    setInputText(proj.inputText || "");
+    setResult(proj.result);
+    setItems(structuredClone(proj.items || []));
+    setBriefFields(structuredClone(proj.briefFields || []));
+    setChecklist(structuredClone(proj.checklist || []));
+    setQuestions(structuredClone(proj.questions || []));
+    setConflicts(structuredClone(proj.conflicts || []));
+    setUnusedLines(structuredClone(proj.unusedLines || []));
+    setIncludeQuotes(proj.includeQuotes ?? true);
+    setReplyText(proj.replyText || "");
+    setReplyResult(proj.replyResult || null);
+    setReplyDecisions(proj.replyDecisions || {});
+    setReplyError("");
+    setShowUnused(false);
+    setActiveUnusedId(null);
+    setActiveItemId(null);
+    setStatusFilter("all");
+    setActiveTab("review");
+    setDraftsOpen(false);
+    setStatus("success");
+    showToast(true, "Loaded saved draft");
+  }
+
+  function handleDeleteSavedProject(projectId) {
+    const next = deleteProject(projectId);
+    setSavedProjects(next);
+    if (projectId === activeProjectId) {
+      handleNewRequest();
+    }
+    showToast(true, "Draft deleted");
+  }
+
+  function handleClearAllSavedProjects() {
+    clearAllProjects();
+    setSavedProjects([]);
+    if (status === "success") {
+      handleNewRequest();
+    }
+    showToast(true, "Cleared saved drafts");
   }
 
   function handleFilterChange(nextFilter) {
@@ -427,14 +539,23 @@ export default function App() {
         {status === "loading" && <Loading isSlow={isSlow} />}
 
         {(status === "idle" || status === "error") && (
-          <RequestInput
-            inputText={inputText}
-            onChangeText={setInputText}
-            onAnalyze={handleAnalyze}
-            isError={status === "error"}
-            errorMessage={errorMessage}
-            isLoading={status === "loading"}
-          />
+          <div className="space-y-6">
+            <RequestInput
+              inputText={inputText}
+              onChangeText={setInputText}
+              onAnalyze={handleAnalyze}
+              isError={status === "error"}
+              errorMessage={errorMessage}
+              isLoading={status === "loading"}
+            />
+            <SavedDraftsPanel
+              projects={savedProjects}
+              activeProjectId={activeProjectId}
+              onSelectProject={handleOpenSavedProject}
+              onDeleteProject={handleDeleteSavedProject}
+              onClearAll={handleClearAllSavedProjects}
+            />
+          </div>
         )}
 
         {status === "success" && result && (
@@ -446,11 +567,25 @@ export default function App() {
               statusFilter={statusFilter}
               unresolvedConflictsCount={unresolvedConflictsCount}
               unusedCount={unusedLines.length}
+              savedCount={savedProjects.length}
+              draftsOpen={draftsOpen}
+              onToggleDrafts={() => setDraftsOpen((prev) => !prev)}
               onFilterChange={handleFilterChange}
               onOpenConflicts={() => setActiveTab("conflicts")}
               onOpenUnused={handleOpenUnused}
               onNewRequest={handleNewRequest}
             />
+
+            {draftsOpen && (
+              <SavedDraftsPanel
+                compact
+                projects={savedProjects}
+                activeProjectId={activeProjectId}
+                onSelectProject={handleOpenSavedProject}
+                onDeleteProject={handleDeleteSavedProject}
+                onClearAll={handleClearAllSavedProjects}
+              />
+            )}
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
               {isDesktop && (

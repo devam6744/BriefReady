@@ -36,6 +36,7 @@ Every Round 2 (P0/P1) and Round 3 feature implemented and verified in this repos
 | **Unused Lines Highlight** | **Done** | `unused.py` detects unquoted non-trivial sentences with UTF-16 spans; `OriginalPanel.jsx` adds toggle highlight + Keep as Note / Flag Unclear / Dismiss actions. |
 | **Conflict Review** | **Done** | `conflicts.py` detects disagreements across `deadline`, `budget`, `pages`, and `content_owner` without auto-picking; `ConflictPanel.jsx` renders side-by-side choices and updates Brief via `reconcile.js`. |
 | **Reply Update** | **Done** | `POST /api/analyze-reply/` (`reply.py`) verifies follow-up client reply quotes (`source: "reply"`), flags cross-source conflicts, supports `rules_only` fallback, and applies accepted updates in `ReplyPanel.jsx`. |
+| **Multi-Project Browser Drafts (`localStorage`)** | **Done** | Auto-saves up to 15 client drafts locally in browser `localStorage` (`lib/storage.js` + `SavedDraftsPanel.jsx`), surviving page refreshes and allowing resuming a client project when a reply arrives later (zero server storage). |
 
 ## Intentionally Out of Scope
 

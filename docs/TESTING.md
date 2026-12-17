@@ -7,8 +7,8 @@
 - **Observed Result:** `47 passed` (all checks green across verification, rules, builders, unused sentences, conflicts, reply analysis, validation, throttling, and invariant checks).
 
 ### Frontend Unit Tests (`cd frontend && npm test`)
-- **Scope:** Vitest suites for pure helper modules (`format.test.js`, `highlight.test.js`, `reconcile.test.js`).
-- **Observed Result:** `16 passed` across `3` test files (`7` format tests, `6` highlight/UTF-16/unused tests, `3` reconciliation tests).
+- **Scope:** Vitest suites for pure helper modules (`format.test.js`, `highlight.test.js`, `reconcile.test.js`, `storage.test.js`).
+- **Observed Result:** `21 passed` across `4` test files (`7` format tests, `6` highlight/UTF-16/unused tests, `3` reconciliation tests, `5` localStorage multi-draft tests).
 
 ### Production Build (`cd frontend && npm run build`)
 - **Observed Result:** Vite production build succeeds (`dist/` emitted with zero errors).

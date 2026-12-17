@@ -1,4 +1,4 @@
-import { AlertOctagon, AlertTriangle, CheckCircle2, FileWarning, HelpCircle, RotateCcw } from "lucide-react";
+import { AlertOctagon, AlertTriangle, CheckCircle2, FileWarning, FolderOpen, HardDrive, HelpCircle, RotateCcw } from "lucide-react";
 
 const FILTER_CHIPS = [
   {
@@ -30,6 +30,9 @@ export default function SummaryBar({
   statusFilter,
   unresolvedConflictsCount = 0,
   unusedCount = 0,
+  savedCount = 0,
+  draftsOpen = false,
+  onToggleDrafts,
   onFilterChange,
   onOpenConflicts,
   onOpenUnused,
@@ -104,9 +107,24 @@ export default function SummaryBar({
       </div>
 
       <div className="flex flex-wrap items-center gap-2.5">
+        <span className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-subtle px-2.5 py-1 text-xs font-medium whitespace-nowrap text-muted">
+          <HardDrive className="h-3.5 w-3.5 shrink-0 text-confirmed-fg" aria-hidden="true" />
+          <span>Saved locally</span>
+        </span>
         <span className="rounded-md border border-border bg-surface-subtle px-2.5 py-1 text-xs font-medium whitespace-nowrap text-muted">
           {mode === "ai" ? "AI + rules" : "Rules only"}
         </span>
+        {savedCount > 0 && onToggleDrafts && (
+          <button
+            type="button"
+            aria-expanded={draftsOpen}
+            onClick={onToggleDrafts}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-medium whitespace-nowrap text-ink transition hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          >
+            <FolderOpen className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <span>Drafts ({savedCount})</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={onNewRequest}
