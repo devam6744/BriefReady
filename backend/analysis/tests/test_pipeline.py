@@ -380,3 +380,23 @@ def test_llm_max_tokens_retried_and_fallback_on_429(settings, monkeypatch):
     assert model == "fallback-model"
     assert sum("primary-model" in u for u in called_urls) == 1
     assert sum("fallback-model" in u for u in called_urls) == 2
+
+
+def test_pipeline_emits_conflicts_and_unused_lines():
+    text = (
+        "Build a website. Budget is ₹25,000. "
+        "Also include Hindi invoice PDF exports later. "
+        "Actually budget is ₹40,000."
+    )
+    result = run(text, use_ai=False)
+    _assert_invariants(result)
+    assert len(result["conflicts"]) == 1
+    assert result["conflicts"][0]["category"] == "budget"
+
+    by_id = {f["id"]: f for f in result["brief"]["fields"]}
+    assert by_id["budget"]["value"] == "To be confirmed"
+    assert by_id["budget"]["status"] == "unclear"
+
+    unused_texts = [u["text"] for u in result["unused_lines"]]
+    assert "Also include Hindi invoice PDF exports later." in unused_texts
+

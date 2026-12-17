@@ -43,14 +43,14 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function postAnalyzeOnce(text, signal) {
-  const response = await fetch(`${API_BASE_URL}/api/analyze/`, {
+async function postJsonOnce(path, body, signal) {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
     },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify(body),
     signal,
   });
 
@@ -76,17 +76,7 @@ async function postAnalyzeOnce(text, signal) {
   );
 }
 
-/**
- * Call POST /api/analyze/ with 100s timeout, cold-start notice callback, and 1 retry on network/502/503/504.
- * @param {string} text
- * @param {{ onSlow?: () => void }} [options]
- */
-export async function analyzeRequest(text, { onSlow } = {}) {
-  if (USE_MOCK) {
-    await sleep(600);
-    return structuredClone(sample1Mock);
-  }
-
+async function runWithRetry(path, body, { onSlow } = {}) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 100_000);
   const slowId = setTimeout(() => {
@@ -95,7 +85,7 @@ export async function analyzeRequest(text, { onSlow } = {}) {
 
   try {
     try {
-      return await postAnalyzeOnce(text, controller.signal);
+      return await postJsonOnce(path, body, controller.signal);
     } catch (err) {
       const retryableStatus = err instanceof ApiError && [502, 503, 504].includes(err.status);
       const isNetworkErr = !(err instanceof ApiError) && err?.name !== "AbortError";
@@ -111,7 +101,7 @@ export async function analyzeRequest(text, { onSlow } = {}) {
 
       await sleep(3_000);
       try {
-        return await postAnalyzeOnce(text, controller.signal);
+        return await postJsonOnce(path, body, controller.signal);
       } catch (retryErr) {
         if (retryErr instanceof ApiError) {
           throw retryErr;
@@ -132,4 +122,46 @@ export async function analyzeRequest(text, { onSlow } = {}) {
     clearTimeout(timeoutId);
     clearTimeout(slowId);
   }
+}
+
+/**
+ * Call POST /api/analyze/ with 100s timeout, cold-start notice callback, and 1 retry on network/502/503/504.
+ * @param {string} text
+ * @param {{ onSlow?: () => void }} [options]
+ */
+export async function analyzeRequest(text, options = {}) {
+  if (USE_MOCK) {
+    await sleep(600);
+    return structuredClone(sample1Mock);
+  }
+  return runWithRetry("/api/analyze/", { text }, options);
+}
+
+/**
+ * Call POST /api/analyze-reply/ to extract verified reply proposals and conflicts.
+ * @param {{ originalText: string, currentItems: Array<object>, replyText: string }} payload
+ * @param {{ onSlow?: () => void }} [options]
+ */
+export async function analyzeReply({ originalText, currentItems, replyText }, options = {}) {
+  if (USE_MOCK) {
+    await sleep(500);
+    return {
+      mode: "rules_only",
+      notice: null,
+      reply_text: replyText,
+      proposals: [],
+      conflicts: [],
+      unused_lines: [],
+      meta: { model: "mock", elapsed_ms: 500, rejected_quotes: 0, version: "1.0" },
+    };
+  }
+  return runWithRetry(
+    "/api/analyze-reply/",
+    {
+      original_text: originalText,
+      current_items: currentItems,
+      reply_text: replyText,
+    },
+    options
+  );
 }

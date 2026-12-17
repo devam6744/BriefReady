@@ -25,9 +25,14 @@ BriefReady enforces one strict rule: **never present an assumption as a fact.**
 - **Quote-Verified Highlighting:** Side-by-side **Original request** panel highlighting Confirmed (solid underline, green) and Unclear (dashed underline, amber) spans; clicking any highlight scrolls to its review card and vice versa.
 - **Review Panel with Status Filters:** Items grouped into **Confirmed**, **Unclear**, and **Missing** with exact client quote, reason, priority (`P1`/`P2`/`P3`), and clickable status filter chips in the summary bar.
 - **Editable Outputs & One-Click Copy:**
-  - **Brief:** Editable fields with `"To be confirmed"` for unresolved decisions, optional client quotes in copy output, Reset button, and `.md` download.
+  - **Brief:** Editable fields with `"To be confirmed"` for unresolved/conflicted decisions, optional client quotes in copy output, Reset button, and `.md` download.
   - **Checklist:** Checkable and editable deliverables, agreed items, and decisions needed, plus add/delete entries.
-  - **Questions:** Up to 7 prioritised questions quoting the client's vague phrases, editable/addable, with **Copy questions** and **Copy message to client**.
+  - **Questions:** Up to 7 prioritised questions quoting the client's vague or conflicting phrases, editable/addable, with **Copy questions** and **Copy message to client**.
+- **Round 3 Decision-Safety Workflows:**
+  - **Unused Lines Highlight:** Toggle dotted highlights on unquoted sentences in the request and promote any missed detail (`Keep as Note`, `Flag Unclear`, or `Dismiss`).
+  - **Conflict Review:** Detects disagreeing dates, budgets, page counts, or content owners (within a request or against a reply) and shows both quotes side-by-side without auto-picking.
+  - **Reply Update:** Paste a client's follow-up reply (`POST /api/analyze-reply/`) to extract verified proposals (`source: "reply"`), accept updates cleanly into Brief/Checklist/Questions, or review conflicts.
+  - **Multi-Project Browser Drafts (`localStorage`):** Auto-saves up to 15 client projects locally in this browser (including edits, conflicts, and replies) so refreshing or waiting overnight for a client reply preserves work with zero server storage.
 - **Reliability & Privacy Guardrails:** Stateless backend (no database, no accounts, pasted text never logged or stored), IP rate limiting, UTC daily AI call cap, single automatic retry on network/502/503/504 errors, cold-start wait notice, and `rules_only` fallback.
 
 ---
@@ -134,19 +139,23 @@ All URLs require a trailing slash. No database models or authentication are used
   - Response (`200`): `{"status":"ok","ai_configured":bool,"model":string|null,"version":"1.0"}`
 - `POST /api/analyze/`
   - Request body: `{"text": "<15..5000 characters>"}`
-  - Response (`200`): `{ mode, notice, original_text, items, brief, checklist, questions, meta }`
+  - Response (`200`): `{ mode, notice, original_text, items, brief, checklist, questions, conflicts, unused_lines, meta }`
   - Error (`400` / `429` / `500`): `{"error":{"code":"invalid_input"|"rate_limited"|"server_error","message":string,"retry_after"?:int}}`
+- `POST /api/analyze-reply/`
+  - Request body: `{"original_text": string, "current_items": [Item], "reply_text": "<5..5000 characters>"}`
+  - Response (`200`): `{ mode, notice, reply_text, proposals, conflicts, unused_lines, meta }`
+  - Error (`400` / `429` / `500`): same uniform error contract
 
 ---
 
 ## Running Tests and Build
 
 ```powershell
-# Backend unit + API tests (33 tests; never calls live Gemini)
+# Backend unit + API tests (47 tests; never calls live Gemini)
 cd backend
 .\.venv\Scripts\python.exe -m pytest
 
-# Frontend helper unit tests (12 tests) + production build
+# Frontend helper unit tests (16 tests) + production build
 cd ..\frontend
 npm test
 npm run build
@@ -190,7 +199,6 @@ If you prefer a persistent single-process backend for in-memory rate limits and 
 
 ## Current Limitations
 
-- **No persistent storage or history:** Results exist only in browser memory for the active session (`New request` clears them).
-- **Single-request analysis only:** Round 3 improvements (**Reply Update**, **Conflict Review**, **Unused Lines Highlight**) are planned and listed in the footer, not implemented in Round 2.
+- **No server storage or accounts:** Drafts auto-save only inside the user's browser (`localStorage`, capped at 15 projects); the server never writes client text to disk or a database.
 - **In-memory rate limiting & AI cap:** When deployed on serverless functions (Option A), `LocMemCache` throttles and the daily AI call counter are scoped per warm container instance rather than shared globally.
 - **AI-assisted extraction:** Model output may miss implied details or quote phrasing imperfectly; deterministic code verifies every quote and falls back to rules-only mode whenever needed.

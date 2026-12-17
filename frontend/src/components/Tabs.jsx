@@ -44,13 +44,18 @@ export default function Tabs({ tabs, activeTab, onChange }) {
             tabIndex={isSelected ? 0 : -1}
             onClick={() => onChange(tab.id)}
             onKeyDown={(e) => handleKeyDown(e, index)}
-            className={`min-h-[44px] shrink-0 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ${
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary ${
               isSelected
                 ? "border-primary text-primary"
                 : "border-transparent text-muted hover:text-ink"
             }`}
           >
-            {tab.label}
+            <span>{tab.label}</span>
+            {typeof tab.badge === "number" && tab.badge > 0 && (
+              <span className="rounded-full bg-conflict-bg px-2 py-0.5 text-xs font-semibold text-conflict-fg">
+                {tab.badge}
+              </span>
+            )}
           </button>
         );
       })}

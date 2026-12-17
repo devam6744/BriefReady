@@ -91,7 +91,8 @@ export default function RequestInput({
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
             <span>
               Don&apos;t paste passwords, payment details or other sensitive information. Your text
-              is sent to an AI service (Google Gemini) to be analysed. Our server does not store it.
+              is sent to an AI service (Google Gemini) to be analysed. Drafts are saved only in this
+              browser; our server does not store them.
             </span>
           </p>
           <button

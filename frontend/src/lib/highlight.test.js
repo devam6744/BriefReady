@@ -56,4 +56,22 @@ describe("buildSegments", () => {
       { text: "website", itemId: "i1", status: "confirmed" },
     ]);
   });
+
+  it("marks non-overlapping unused lines when showUnused is true and skips reply-source items", () => {
+    const text = "Build a website. Send weekly CSV exports.";
+    const items = [
+      { id: "i1", status: "confirmed", quote_start: 8, quote_end: 15, source: "request" },
+      { id: "r1", status: "confirmed", quote_start: 0, quote_end: 5, source: "reply" },
+    ];
+    const unused = [
+      { id: "u1", text: "Send weekly CSV exports.", start: 17, end: 41, source: "request" },
+    ];
+
+    expect(buildSegments(text, items, unused, true)).toEqual([
+      { text: "Build a ", itemId: null, status: null },
+      { text: "website", itemId: "i1", status: "confirmed" },
+      { text: ". ", itemId: null, status: null },
+      { text: "Send weekly CSV exports.", itemId: null, unusedId: "u1", status: "unused" },
+    ]);
+  });
 });

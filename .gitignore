@@ -18,6 +18,7 @@ dist/
 # Agent / MCP configs & personal study notes (never commit or push)
 .agent/mcp_config.json
 .agents/mcp_config.json
+.superpowers/
 private-notes/
 
 # Logs & OS

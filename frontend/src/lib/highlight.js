@@ -1,17 +1,27 @@
 /**
- * Partition text into consecutive segments, assigning each UTF-16 span
- * to the shortest covering non-missing item.
+ * Partition text into consecutive UTF-16 segments, assigning each span to the
+ * shortest covering item (or an unused line when showUnused is enabled).
  * @param {string} text
  * @param {Array<object>} items
- * @returns {Array<{text: string, itemId: string|null, status: string|null}>}
+ * @param {Array<object>} [unusedLines]
+ * @param {boolean} [showUnused]
+ * @param {string} [targetSource]
+ * @returns {Array<{text: string, itemId: string|null, unusedId?: string, status: string|null}>}
  */
-export function buildSegments(text, items) {
+export function buildSegments(
+  text,
+  items,
+  unusedLines = [],
+  showUnused = false,
+  targetSource = "request"
+) {
   if (!text) return [];
 
   const spans = (items || [])
     .filter(
       (it) =>
         it.status !== "missing" &&
+        (!it.source || it.source === targetSource) &&
         typeof it.quote_start === "number" &&
         typeof it.quote_end === "number" &&
         it.quote_start >= 0 &&
@@ -26,7 +36,25 @@ export function buildSegments(text, items) {
       length: it.quote_end - it.quote_start,
     }));
 
-  if (spans.length === 0) {
+  const unusedSpans = showUnused
+    ? (unusedLines || [])
+        .filter(
+          (u) =>
+            (!u.source || u.source === targetSource) &&
+            typeof u.start === "number" &&
+            typeof u.end === "number" &&
+            u.start >= 0 &&
+            u.end > u.start &&
+            u.end <= text.length
+        )
+        .map((u) => ({
+          id: u.id,
+          start: u.start,
+          end: u.end,
+        }))
+    : [];
+
+  if (spans.length === 0 && unusedSpans.length === 0) {
     return [{ text, itemId: null, status: null }];
   }
 
@@ -34,6 +62,10 @@ export function buildSegments(text, items) {
   for (const span of spans) {
     boundarySet.add(span.start);
     boundarySet.add(span.end);
+  }
+  for (const u of unusedSpans) {
+    boundarySet.add(u.start);
+    boundarySet.add(u.end);
   }
   const boundaries = Array.from(boundarySet).sort((a, b) => a - b);
 
@@ -52,15 +84,26 @@ export function buildSegments(text, items) {
       }
     }
 
+    let matchedUnused = null;
+    if (!best && unusedSpans.length > 0) {
+      matchedUnused = unusedSpans.find((u) => u.start <= segStart && u.end >= segEnd) || null;
+    }
+
     const piece = text.slice(segStart, segEnd);
     const itemId = best ? best.id : null;
-    const status = best ? best.status : null;
+    const unusedId = matchedUnused ? matchedUnused.id : null;
+    const status = best ? best.status : matchedUnused ? "unused" : null;
 
     const prev = segments[segments.length - 1];
-    if (prev && prev.itemId === itemId && prev.status === status) {
+    const sameUnused = (prev?.unusedId || null) === unusedId;
+    if (prev && prev.itemId === itemId && prev.status === status && sameUnused) {
       prev.text += piece;
     } else {
-      segments.push({ text: piece, itemId, status });
+      const seg = { text: piece, itemId, status };
+      if (unusedId) {
+        seg.unusedId = unusedId;
+      }
+      segments.push(seg);
     }
   }
 
