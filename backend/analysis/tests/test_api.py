@@ -59,6 +59,8 @@ def test_analyze_success_shape(settings):
         "brief",
         "checklist",
         "questions",
+        "conflicts",
+        "unused_lines",
         "meta",
     }
     assert data["meta"]["version"] == "1.0"

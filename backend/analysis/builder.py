@@ -61,8 +61,12 @@ def _format_quote_for_question(quote: str) -> str:
     return f"\u201c{trimmed}\u201d"
 
 
-def build_brief(items: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+def build_brief(
+    items: list[dict[str, Any]],
+    conflicted_categories: set[str] | None = None,
+) -> dict[str, list[dict[str, Any]]]:
     """Build structured brief fields from verified items using only confirmed facts."""
+    conflicted = conflicted_categories or set()
     field_defs: list[tuple[str, str, str, str]] = [
         (slot["id"], slot["id"], slot["label"], "To be confirmed") for slot in SLOTS
     ]
@@ -73,6 +77,20 @@ def build_brief(items: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
         cat_items = [it for it in items if it["category"] == category]
         confirmed = [it for it in cat_items if it["status"] == "confirmed"]
         unclear = [it for it in cat_items if it["status"] == "unclear"]
+
+        if category in conflicted:
+            fields.append(
+                {
+                    "id": field_id,
+                    "label": label,
+                    "value": fallback_value,
+                    "status": "unclear",
+                    "note": "Conflicting statements found. Choose one in Conflict Review.",
+                    "evidence": [],
+                    "item_ids": [it["id"] for it in cat_items],
+                }
+            )
+            continue
 
         unique_values: list[str] = []
         for it in confirmed:
@@ -115,10 +133,35 @@ def build_brief(items: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
     return {"fields": fields}
 
 
-def build_questions(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Build at most 7 prioritised clarification questions from Unclear and Missing items."""
+def build_questions(
+    items: list[dict[str, Any]],
+    conflicts: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """Build at most 7 prioritised clarification questions from Conflicts, Unclear, and Missing items."""
+    questions: list[dict[str, Any]] = []
+    seen_conflict_cats: set[str] = set()
+    for conflict in conflicts or []:
+        cat = conflict["category"]
+        if cat in seen_conflict_cats:
+            continue
+        seen_conflict_cats.add(cat)
+        qa = _format_quote_for_question(conflict["option_a"].get("quote") or conflict["option_a"].get("text") or "")
+        qb = _format_quote_for_question(conflict["option_b"].get("quote") or conflict["option_b"].get("text") or "")
+        questions.append(
+            {
+                "id": f"q{len(questions) + 1}",
+                "text": f"You mentioned conflicting details for {conflict['label']}: {qa} and {qb}. Which one should we follow?",
+                "priority": "P1",
+                "item_id": conflict["option_a"].get("item_id") or "",
+            }
+        )
+        if len(questions) >= 7:
+            return questions
+
     by_category: dict[str, list[dict[str, Any]]] = {}
     for item in items:
+        if item["category"] in seen_conflict_cats:
+            continue
         if item["status"] in ("unclear", "missing"):
             by_category.setdefault(item["category"], []).append(item)
 
@@ -134,8 +177,8 @@ def build_questions(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
     candidates.sort(key=lambda entry: entry[0])
 
-    questions: list[dict[str, Any]] = []
-    for idx, (_key, category, cat_items) in enumerate(candidates[:7], start=1):
+    remaining = 7 - len(questions)
+    for _key, category, cat_items in candidates[:remaining]:
         unclear_items = [it for it in cat_items if it["status"] == "unclear"]
         lead_item = unclear_items[0] if unclear_items else cat_items[0]
         priority = lead_item.get("priority") or "P2"
@@ -156,7 +199,7 @@ def build_questions(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
         questions.append(
             {
-                "id": f"q{idx}",
+                "id": f"q{len(questions) + 1}",
                 "text": text,
                 "priority": priority,
                 "item_id": lead_item["id"],

@@ -104,3 +104,38 @@ def test_checklist_groups_and_defaults():
     assert entries[1]["text"] == "Budget: $500"
     assert entries[2]["group"] == "decisions"
     assert entries[2]["text"] == "Confirm Deadline: No delivery date is given."
+
+
+def test_conflicted_category_keeps_brief_to_be_confirmed():
+    items = [
+        _make_item("i1", "budget", "Budget", "confirmed", "₹25,000", "₹25,000"),
+        _make_item("i2", "budget", "Budget", "confirmed", "₹40,000", "₹40,000"),
+    ]
+    brief = build_brief(items, conflicted_categories={"budget"})
+    by_id = {f["id"]: f for f in brief["fields"]}
+    assert by_id["budget"]["value"] == "To be confirmed"
+    assert by_id["budget"]["status"] == "unclear"
+    assert "conflict" in (by_id["budget"]["note"] or "").lower()
+
+
+def test_conflict_generates_p1_question_and_respects_max_7():
+    items = [
+        _make_item("i1", "budget", "Budget", "confirmed", "₹25,000", "₹25,000"),
+        _make_item("i2", "budget", "Budget", "confirmed", "₹40,000", "₹40,000"),
+        _make_item("i3", "deadline", "Deadline", "missing", "To be confirmed", None, "Missing", "P1"),
+    ]
+    conflicts = [
+        {
+            "id": "cf1",
+            "category": "budget",
+            "label": "Budget",
+            "option_a": {"item_id": "i1", "quote": "₹25,000", "text": "₹25,000", "source": "request"},
+            "option_b": {"item_id": "i2", "quote": "₹40,000", "text": "₹40,000", "source": "request"},
+            "resolved_choice": None,
+            "custom_value": None,
+        }
+    ]
+    questions = build_questions(items, conflicts=conflicts)
+    assert len(questions) == 2
+    assert questions[0]["priority"] == "P1"
+    assert "₹25,000" in questions[0]["text"] and "₹40,000" in questions[0]["text"]

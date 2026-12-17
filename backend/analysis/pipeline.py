@@ -6,6 +6,7 @@ from typing import Any
 from . import llm
 from .builder import build_brief, build_questions
 from .checklist import build_checklist
+from .conflicts import detect_conflicts
 from .rules import (
     ALLOWED_CATEGORIES,
     CATEGORY_LABELS,
@@ -16,6 +17,7 @@ from .rules import (
     find_matching_vague_in_quote,
     find_vague_terms,
 )
+from .unused import find_unused_lines
 from .verify import locate, to_utf16
 
 RULES_ONLY_NOTICE = (
@@ -249,9 +251,13 @@ def run(text: str, use_ai: bool = True) -> dict[str, Any]:
             }
         )
 
-    brief = build_brief(final_items)
-    checklist = build_checklist(final_items)
-    questions = build_questions(final_items)
+    conflicts = detect_conflicts(final_items)
+    conflicted_categories = {c["category"] for c in conflicts}
+    unused_lines = find_unused_lines(normalised, final_items, source="request")
+
+    brief = build_brief(final_items, conflicted_categories=conflicted_categories)
+    checklist = build_checklist(final_items, conflicts=conflicts)
+    questions = build_questions(final_items, conflicts=conflicts)
     elapsed_ms = int((time.perf_counter() - started) * 1000)
 
     return {
@@ -262,6 +268,8 @@ def run(text: str, use_ai: bool = True) -> dict[str, Any]:
         "brief": brief,
         "checklist": checklist,
         "questions": questions,
+        "conflicts": conflicts,
+        "unused_lines": unused_lines,
         "meta": {
             "model": model_used,
             "elapsed_ms": elapsed_ms,
