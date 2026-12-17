@@ -119,11 +119,12 @@ def _verify_ai_items(
     return verified, rejected
 
 
-def run(text: str, use_ai: bool = True) -> dict[str, Any]:
-    """Run normalisation, rule extraction, optional AI extraction, merging, and builders."""
-    started = time.perf_counter()
-    normalised = normalise_text(text)
-
+def extract_verified_items(
+    normalised: str,
+    source: str = "request",
+    use_ai: bool = True,
+) -> tuple[list[dict[str, Any]], str, str | None, str | None, int]:
+    """Run AI + rule extraction on normalised text, returning verified sorted spans."""
     vague_hits = find_vague_terms(normalised)
     concrete_hits = find_concrete(normalised)
 
@@ -191,6 +192,68 @@ def run(text: str, use_ai: bool = True) -> dict[str, Any]:
                 }
             )
 
+    return merged, mode, notice, model_used, rejected_quotes
+
+
+def finalise_items(
+    merged: list[dict[str, Any]],
+    normalised: str,
+    source: str = "request",
+    id_prefix: str = "i",
+) -> list[dict[str, Any]]:
+    """Normalise categories, assign priorities, guard wording, sort, and compute UTF-16 offsets."""
+    for item in merged:
+        if item["category"] not in ALLOWED_CATEGORIES:
+            item["category"] = "other"
+        item["label"] = CATEGORY_LABELS[item["category"]]
+        item["priority"] = _priority_for(item["category"], item["status"])
+        if item["status"] in ("confirmed", "unclear") and item.get("quote"):
+            item["text"] = _apply_wording_guard(item["text"], item["quote"])
+
+    merged.sort(
+        key=lambda it: (
+            _STATUS_RANK[it["status"]],
+            SLOT_ORDER.get(it["category"], 99),
+            it["_start"] if it.get("_start") is not None else 0,
+        )
+    )
+
+    final_items: list[dict[str, Any]] = []
+    for idx, item in enumerate(merged, start=1):
+        start = item.pop("_start", None)
+        end = item.pop("_end", None)
+        if start is not None and end is not None and item["quote"] is not None:
+            u_start, u_end = to_utf16(normalised, start, end)
+        else:
+            u_start, u_end = None, None
+
+        final_items.append(
+            {
+                "id": f"{id_prefix}{idx}",
+                "category": item["category"],
+                "label": item["label"],
+                "text": item["text"],
+                "status": item["status"],
+                "quote": item["quote"],
+                "quote_start": u_start,
+                "quote_end": u_end,
+                "reason": item.get("reason"),
+                "priority": item["priority"],
+                "source": source,
+            }
+        )
+    return final_items
+
+
+def run(text: str, use_ai: bool = True) -> dict[str, Any]:
+    """Run normalisation, rule extraction, optional AI extraction, merging, and builders."""
+    started = time.perf_counter()
+    normalised = normalise_text(text)
+
+    merged, mode, notice, model_used, rejected_quotes = extract_verified_items(
+        normalised, source="request", use_ai=use_ai
+    )
+
     # Step 5: add Missing items for any slot without confirmed or unclear coverage
     covered_categories = {
         it["category"] for it in merged if it["status"] in ("confirmed", "unclear")
@@ -209,47 +272,7 @@ def run(text: str, use_ai: bool = True) -> dict[str, Any]:
                 }
             )
 
-    # Normalise categories, priority, wording guard, UTF-16 offsets, and sort
-    for item in merged:
-        if item["category"] not in ALLOWED_CATEGORIES:
-            item["category"] = "other"
-        item["label"] = CATEGORY_LABELS[item["category"]]
-        item["priority"] = _priority_for(item["category"], item["status"])
-        if item["status"] in ("confirmed", "unclear") and item.get("quote"):
-            item["text"] = _apply_wording_guard(item["text"], item["quote"])
-
-    merged.sort(
-        key=lambda it: (
-            _STATUS_RANK[it["status"]],
-            SLOT_ORDER.get(it["category"], 99),
-            it["_start"] if it["_start"] is not None else 0,
-        )
-    )
-
-    final_items: list[dict[str, Any]] = []
-    for idx, item in enumerate(merged, start=1):
-        start = item.pop("_start")
-        end = item.pop("_end")
-        if start is not None and end is not None and item["quote"] is not None:
-            u_start, u_end = to_utf16(normalised, start, end)
-        else:
-            u_start, u_end = None, None
-
-        final_items.append(
-            {
-                "id": f"i{idx}",
-                "category": item["category"],
-                "label": item["label"],
-                "text": item["text"],
-                "status": item["status"],
-                "quote": item["quote"],
-                "quote_start": u_start,
-                "quote_end": u_end,
-                "reason": item.get("reason"),
-                "priority": item["priority"],
-                "source": "request",
-            }
-        )
+    final_items = finalise_items(merged, normalised, source="request", id_prefix="i")
 
     conflicts = detect_conflicts(final_items)
     conflicted_categories = {c["category"] for c in conflicts}
