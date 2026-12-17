@@ -52,7 +52,7 @@ export default function Footer() {
 
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
           <p>
-            <span className="font-medium text-ink">Coming in Round 3:</span>{" "}
+            <span className="font-medium text-ink">Included features:</span>{" "}
             Reply Update · Conflict Review · Unused Lines Highlight
           </p>
           {REPO_URL && (

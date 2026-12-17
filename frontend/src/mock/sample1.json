@@ -382,6 +382,8 @@
       "item_id": "i8"
     }
   ],
+  "conflicts": [],
+  "unused_lines": [],
   "meta": {
     "model": "gemini-3.5-flash-lite",
     "elapsed_ms": 420,

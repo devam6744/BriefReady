@@ -21,6 +21,10 @@
   --color-unclear-bg: #FEF3C7;
   --color-missing-fg: #B91C1C;
   --color-missing-bg: #FEE2E2;
+  --color-conflict-fg: #9A3412;
+  --color-conflict-bg: #FFEDD5;
+  --color-unused-fg: #475569;
+  --color-unused-bg: #F1F5F9;
 }
 
 @layer base {

@@ -32,6 +32,7 @@ export default function ItemCard({ item, isActive, onShowInRequest, cardRef }) {
   const { Icon } = meta;
   const hasQuote =
     item.status !== "missing" &&
+    item.source !== "reply" &&
     typeof item.quote_start === "number" &&
     typeof item.quote_end === "number";
   const priorityInfo = item.priority ? PRIORITY_LABELS[item.priority] : null;
@@ -53,6 +54,11 @@ export default function ItemCard({ item, isActive, onShowInRequest, cardRef }) {
             <span>{meta.label}</span>
           </span>
           <span className="text-sm font-semibold text-ink">{item.label}</span>
+          {item.source === "reply" && (
+            <span className="rounded-md border border-primary/30 bg-primary-soft px-2 py-0.5 text-xs font-medium whitespace-nowrap text-primary">
+              From reply
+            </span>
+          )}
         </div>
 
         {priorityInfo && (
